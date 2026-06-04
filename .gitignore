@@ -1,0 +1,8 @@
+.vercel
+dist
+.env
+.env.*
+config.js
+*.bak
+.tmp-sync-profile/
+node_modules/

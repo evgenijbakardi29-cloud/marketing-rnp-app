@@ -1,0 +1,12 @@
+{
+  "name": "marketing-rnp-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "РНП для маркетологов: воронки, каналы трафика, план/факт, дашборд.",
+  "scripts": {
+    "build": "node scripts/write-config.js",
+    "start": "node server.js",
+    "check": "node --check app.js && node --check server.js"
+  },
+  "devDependencies": {}
+}

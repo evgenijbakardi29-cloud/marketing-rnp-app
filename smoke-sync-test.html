@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/styles.css?v=14" />
+    <title>Smoke Sync Test</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const mode = params.get('mode') || 'create';
+      const email = 'smoke-sync@example.com';
+      const userId = '00000000-0000-4000-8000-000000000023';
+      const cloudKey = 'smoke-sync-cloud';
+      if (mode === 'create') {
+        localStorage.removeItem(cloudKey);
+        localStorage.removeItem(`mrp:v4:${email}`);
+      }
+      if (mode === 'read') {
+        localStorage.removeItem(`mrp:v4:${email}`);
+        if (!localStorage.getItem(cloudKey)) {
+          writeCloud({
+            updated_at: new Date().toISOString(),
+            data: {
+              funnels: [{
+                id: 'cloud-funnel-1',
+                name: 'Cross browser dashboard',
+                color: '#c0392b',
+                createdAt: new Date().toISOString(),
+                channels: [{
+                  id: 'cloud-channel-1',
+                  name: 'Cross browser channel',
+                  color: '#ff6b35',
+                  plan: { budget: 12000, leads: 80, impressions: 8000, clicks: 400, sales_count: 8, sales_sum: 24000 },
+                  facts: {},
+                  createdAt: new Date().toISOString()
+                }]
+              }]
+            }
+          });
+        }
+      }
+      window.RNP_CONFIG = {
+        SUPABASE_URL: 'https://example.supabase.co',
+        SUPABASE_ANON_KEY: 'anon',
+        SITE_URL: location.origin
+      };
+      function readCloud() {
+        const raw = localStorage.getItem(cloudKey);
+        return raw ? JSON.parse(raw) : { data: { funnels: [] }, updated_at: new Date().toISOString() };
+      }
+      function writeCloud(payload) {
+        const row = { data: payload.data, updated_at: payload.updated_at || new Date().toISOString() };
+        localStorage.setItem(cloudKey, JSON.stringify(row));
+        return row;
+      }
+      window.supabase = {
+        createClient() {
+          function table() {
+            return {
+              select() { return this; },
+              eq() { return this; },
+              maybeSingle: async () => ({ data: readCloud(), error: null }),
+              update(payload) { writeCloud(payload); return this; },
+              upsert(payload) { writeCloud(payload); return this; }
+            };
+          }
+          return {
+            auth: {
+              getSession: async () => ({
+                data: { session: { user: { id: userId, email } } },
+                error: null
+              }),
+              onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+              signOut: async () => ({ error: null })
+            },
+            from: table,
+            rpc: async () => ({ data: false, error: null })
+          };
+        }
+      };
+    </script>
+    <script src="/app.js?v=23"></script>
+    <script>
+      const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+      async function waitFor(selector, timeout = 5000) {
+        const start = performance.now();
+        while (performance.now() - start < timeout) {
+          const el = document.querySelector(selector);
+          if (el) return el;
+          await sleep(50);
+        }
+        throw new Error(`Missing ${selector}`);
+      }
+      function setValue(selector, value) {
+        const el = document.querySelector(selector);
+        if (!el) throw new Error(`Missing input ${selector}`);
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      async function runCreate() {
+        (await waitFor('[data-action="menu-dashboards"], [data-action="open-add-funnel"]')).click();
+        await sleep(100);
+        (await waitFor('[data-action="open-add-funnel"]')).click();
+        await waitFor('input[name="name"]');
+        setValue('input[name="name"]', 'Cross browser dashboard');
+        document.querySelector('[data-action="submit-funnel"]').click();
+        await waitFor('[data-action="open-add-channel"]');
+        document.querySelector('[data-action="open-add-channel"]').click();
+        await waitFor('input[name="chName"]');
+        setValue('input[name="chName"]', 'Cross browser channel');
+        setValue('input[name="plan_budget"]', '12000');
+        setValue('input[name="plan_leads"]', '80');
+        setValue('input[name="plan_clicks"]', '400');
+        setValue('input[name="plan_impressions"]', '8000');
+        setValue('input[name="plan_sales_count"]', '8');
+        setValue('input[name="plan_sales_sum"]', '24000');
+        document.querySelector('[data-action="submit-channel"]').click();
+        await waitFor('[data-action="open-add-facts"]');
+        document.querySelector('[data-action="open-add-facts"]').click();
+        await waitFor('input[name^="fact_"][name$="_budget"]');
+        setValue('input[name^="fact_"][name$="_budget"]', '700');
+        setValue('input[name^="fact_"][name$="_leads"]', '6');
+        setValue('input[name^="fact_"][name$="_clicks"]', '35');
+        setValue('input[name^="fact_"][name$="_impressions"]', '850');
+        setValue('input[name^="fact_"][name$="_sales_count"]', '1');
+        setValue('input[name^="fact_"][name$="_sales_sum"]', '3200');
+        document.querySelector('[data-action="submit-facts"]').click();
+        await sleep(800);
+        const cloud = readCloud();
+        const funnel = cloud.data.funnels[0];
+        const channel = funnel?.channels?.[0];
+        return {
+          ok: Boolean(funnel && channel && Object.keys(channel.facts || {}).length),
+          mode,
+          funnels: cloud.data.funnels.length,
+          channels: funnel?.channels?.length || 0,
+          factDays: Object.keys(channel?.facts || {}).length,
+          syncBanner: Boolean(document.querySelector('.sync-banner')),
+          syncChip: document.querySelector('.sync-chip')?.textContent.trim() || '',
+          title: funnel?.name || ''
+        };
+      }
+      async function runRead() {
+        await waitFor('.funnel-card, .empty-state', 8000);
+        await sleep(500);
+        const cloud = readCloud();
+        const loaded = Array.from(document.querySelectorAll('.fc-name, .funnel-view-title'))
+          .some(el => el.textContent.includes('Cross browser dashboard'));
+        const localRaw = localStorage.getItem(`mrp:v4:${email}`);
+        return {
+          ok: loaded,
+          mode,
+          cloudFunnels: cloud.data.funnels.length,
+          localHydrated: Boolean(localRaw && JSON.parse(localRaw).funnels?.length),
+          syncBanner: Boolean(document.querySelector('.sync-banner')),
+          syncChip: document.querySelector('.sync-chip')?.textContent.trim() || '',
+          bodyHasTitle: loaded
+        };
+      }
+      async function runSmoke() {
+        try {
+          const result = mode === 'read' ? await runRead() : await runCreate();
+          document.body.dataset.smokeResult = JSON.stringify(result);
+        } catch (err) {
+          document.body.dataset.smokeResult = JSON.stringify({ ok: false, mode, error: String(err && err.message || err) });
+        }
+      }
+      window.addEventListener('load', () => setTimeout(runSmoke, 250));
+    </script>
+  </body>
+</html>

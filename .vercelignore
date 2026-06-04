@@ -1,0 +1,9 @@
+/.vercel
+/dist
+/.env
+/.env.*
+/config.js
+/*.bak
+/README.md
+/DEPLOYMENT.md
+/supabase

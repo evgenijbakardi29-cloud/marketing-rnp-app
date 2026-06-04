@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Маркетинг РНП</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+    <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg?v=1" />
+    <link rel="preload" as="image" href="/assets/login-banner-optimized.jpg" type="image/jpeg" media="(min-width: 901px)" fetchpriority="high" />
+    <style>
+      .boot-inline{min-height:100vh;display:grid;place-items:center;background:#07101e;color:#f3dcae;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+      .boot-inline-card{width:min(340px,calc(100vw - 40px));padding:24px;border:1px solid rgba(230,177,64,.42);border-radius:12px;background:#0a1728;box-shadow:0 18px 50px rgba(0,0,0,.36);text-align:center}
+      .boot-inline-mark{width:54px;height:54px;margin:0 auto 12px;display:grid;place-items:center;border:2px solid #c9a227;border-radius:12px;color:#f0ca70;font-weight:900}
+      .boot-inline-title{font-weight:900;font-size:18px;margin-bottom:14px}
+      .boot-inline-bar{height:8px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+      .boot-inline-fill{height:100%;width:8%;border-radius:999px;background:linear-gradient(90deg,#a62118,#f0ca70);transition:width .25s ease}
+      .boot-inline-pct{margin-top:10px;font-size:13px;color:rgba(244,221,176,.76);font-weight:800}
+    </style>
+    <link rel="stylesheet" href="/styles.css?v=21" />
+  </head>
+  <body>
+    <div id="app">
+      <div class="boot-inline">
+        <div class="boot-inline-card">
+          <div class="boot-inline-mark">РНП</div>
+          <div class="boot-inline-title">Загружаем кабинет</div>
+          <div class="boot-inline-bar"><div class="boot-inline-fill" id="boot-inline-fill"></div></div>
+          <div class="boot-inline-pct" id="boot-inline-pct">8%</div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var bootValue = 8;
+        window.__rnpBootTimer = setInterval(function () {
+          bootValue = Math.min(98, bootValue + Math.ceil((100 - bootValue) * 0.08));
+          var fill = document.getElementById('boot-inline-fill');
+          var pct = document.getElementById('boot-inline-pct');
+          if (fill) fill.style.width = bootValue + '%';
+          if (pct) pct.textContent = bootValue + '%';
+        }, 260);
+        var search = window.location.search || '';
+        var hash = window.location.hash || '';
+        var parts = search + (hash ? '#' + hash.slice(1) : '');
+        var hasAuthParams = /(?:^|[?#&])(access_token|refresh_token|code|type|error|error_code|error_description)=/.test(parts);
+        if (!hasAuthParams) return;
+        sessionStorage.setItem('rnp:auth-search', search);
+        sessionStorage.setItem('rnp:auth-hash', hash);
+        window.history.replaceState({}, document.title, window.location.pathname);
+      })();
+      // Safety net: если app.js не заменил boot screen за 6 сек — показываем форму входа
+      setTimeout(function () {
+        if (document.getElementById('boot-inline-fill')) {
+          clearInterval(window.__rnpBootTimer);
+          document.getElementById('app').innerHTML =
+            '<div class="boot-screen"><div class="boot-card"><div class="boot-mark">РНП</div>' +
+            '<div style="margin-top:8px">Медленная загрузка. <a href="" style="color:#f0ca70">Обновите страницу</a></div></div></div>';
+        }
+      }, 6000);
+    </script>
+    <script src="/config.js?v=3"></script>
+    <script src="/vendor/supabase.min.js?v=1"></script>
+    <script src="/app.js?v=62"></script>
+  </body>
+</html>
