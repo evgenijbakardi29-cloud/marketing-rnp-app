@@ -4844,8 +4844,15 @@ function setupBasilisk() {
 
 setupBasilisk();
 
+// Лёгкий пинг Supabase при каждом открытии — предотвращает паузу на free tier
+function keepaliveSupabase() {
+  if (!supabaseClient) return;
+  supabaseClient.from('app_states').select('user_id').limit(1).then(() => {}).catch(() => {});
+}
+
 async function initApp() {
   if (window.__rnpBootTimer) clearInterval(window.__rnpBootTimer);
+  keepaliveSupabase();
   try {
     await _initAppCore();
   } catch (err) {
